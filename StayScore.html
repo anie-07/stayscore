@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StayScore — Pre-Arrival Room Readiness Intelligence</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --coral: #F4845F;
+    --coral-light: #FAECE7;
+    --navy: #1A2B3C;
+    --red: #E24B4A;
+    --red-light: #FCEBEB;
+    --red-dark: #791F1F;
+    --green: #1D9E75;
+    --green-light: #E1F5EE;
+    --green-dark: #085041;
+    --amber: #BA7517;
+    --amber-light: #FAEEDA;
+    --amber-dark: #633806;
+    --teal: #00B4A6;
+    --bg: #F5F7FA;
+    --card: #FFFFFF;
+    --border: #E2EAF0;
+    --text: #1A2B3C;
+    --text2: #64748B;
+    --text3: #A0B4CC;
+  }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  .header { background: var(--navy); padding: 0 28px; height: 58px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+  .logo { font-size: 20px; font-weight: 700; color: #fff; letter-spacing: -0.5px; }
+  .logo span { color: var(--coral); }
+  .header-right { display: flex; align-items: center; gap: 16px; }
+  .date-badge { font-size: 12px; color: var(--text3); }
+  .briefing-badge { font-size: 12px; background: rgba(244,132,95,0.15); color: var(--coral); padding: 4px 12px; border-radius: 20px; border: 1px solid rgba(244,132,95,0.3); font-weight: 600; }
+
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; padding: 20px 28px; background: var(--navy); border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .metric { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 14px 16px; }
+  .metric-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .metric-value { font-size: 28px; font-weight: 700; color: #fff; line-height: 1; }
+  .metric-value.red { color: #F09595; }
+  .metric-value.amber { color: #FAC775; }
+  .metric-value.green { color: #5DCAA5; }
+  .metric-value.teal { color: var(--teal); }
+  .metric-sub { font-size: 11px; color: var(--text3); margin-top: 4px; }
+
+  .filter-bar { display: flex; align-items: center; gap: 10px; padding: 14px 28px; background: var(--card); border-bottom: 1px solid var(--border); }
+  .filter-label { font-size: 12px; color: var(--text2); font-weight: 600; margin-right: 4px; }
+  .filter-btn { font-size: 12px; padding: 5px 14px; border-radius: 20px; border: 1px solid var(--border); background: var(--bg); color: var(--text2); cursor: pointer; font-weight: 500; transition: all 0.2s; }
+  .filter-btn:hover { background: var(--card); border-color: var(--text2); }
+  .filter-btn.active-all { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .filter-btn.active-red { background: var(--red); color: #fff; border-color: var(--red); }
+  .filter-btn.active-amber { background: var(--amber); color: #fff; border-color: var(--amber); }
+  .filter-btn.active-green { background: var(--green); color: #fff; border-color: var(--green); }
+  .sort-btn { margin-left: auto; font-size: 12px; padding: 5px 14px; border-radius: 20px; border: 1px solid var(--border); background: var(--bg); color: var(--text2); cursor: pointer; }
+
+  .body-wrap { display: grid; grid-template-columns: 1fr 340px; }
+
+  .left-panel { padding: 24px 28px; }
+  .section-title { font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; }
+  .room-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .room-card { border-radius: 12px; border: 1px solid var(--border); padding: 14px 16px; background: var(--card); transition: all 0.3s; }
+  .room-card.red { border-color: var(--red); background: var(--red-light); }
+  .room-card.amber { border-color: var(--amber); background: var(--amber-light); }
+  .room-card.green { border-color: var(--green); background: var(--green-light); }
+  .card-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 10px; }
+  .room-id { font-size: 15px; font-weight: 700; color: var(--text); }
+  .room-type-tag { font-size: 11px; color: var(--text2); margin-top: 1px; }
+  .score-pill { font-size: 13px; font-weight: 700; padding: 4px 12px; border-radius: 20px; }
+  .score-pill.red { background: var(--red); color: #fff; }
+  .score-pill.amber { background: var(--amber); color: #fff; }
+  .score-pill.green { background: var(--green); color: #fff; }
+
+  .card-facts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .fact-chip { font-size: 11px; color: var(--text2); background: rgba(255,255,255,0.7); border: 1px solid var(--border); padding: 2px 8px; border-radius: 6px; }
+  .complaint-text { font-size: 11px; color: var(--red-dark); margin-bottom: 8px; font-style: italic; line-height: 1.4; }
+  .complaint-text.amber-text { color: var(--amber-dark); }
+
+  .score-track { height: 5px; background: rgba(0,0,0,0.08); border-radius: 3px; margin-bottom: 10px; }
+  .score-fill { height: 5px; border-radius: 3px; transition: width 0.5s ease; }
+  .score-fill.red { background: var(--red); }
+  .score-fill.amber { background: var(--amber); }
+  .score-fill.green { background: var(--green); }
+
+  .ticket-btn { font-size: 11px; font-weight: 600; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--red); color: var(--red); background: transparent; cursor: pointer; width: 100%; transition: all 0.2s; }
+  .ticket-btn:hover { background: var(--red); color: #fff; }
+  .ticket-btn.raised { border-color: var(--green); color: var(--green-dark); cursor: default; background: var(--green-light); }
+  .ticket-btn.amber-btn { border-color: var(--amber); color: var(--amber); }
+  .ticket-btn.amber-btn:hover { background: var(--amber); color: #fff; }
+
+  .right-panel { background: var(--card); border-left: 1px solid var(--border); padding: 24px 20px; display: flex; flex-direction: column; gap: 18px; overflow-y: auto; }
+  .formula-card { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .formula-title { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 12px; }
+  .formula-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+  .formula-row:last-child { border-bottom: none; }
+  .formula-name { color: var(--text2); }
+  .formula-pts { font-weight: 700; color: var(--text); }
+  .formula-bar { height: 4px; border-radius: 2px; margin-top: 4px; }
+
+  .priority-card { background: var(--navy); border-radius: 12px; padding: 14px; }
+  .priority-title { font-size: 11px; font-weight: 600; color: var(--teal); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 12px; }
+  .priority-item { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 12px; }
+  .priority-item:last-child { border-bottom: none; }
+  .priority-room { color: #fff; font-weight: 500; }
+  .priority-score { color: #F09595; font-weight: 700; }
+
+  .insight-card { background: var(--red-light); border: 1px solid var(--red); border-radius: 12px; padding: 14px; }
+  .insight-title { font-size: 12px; font-weight: 600; color: var(--red-dark); margin-bottom: 6px; }
+  .insight-body { font-size: 12px; color: var(--red-dark); line-height: 1.55; }
+
+  .legend { display: flex; gap: 18px; padding: 12px 28px; border-top: 1px solid var(--border); background: var(--card); font-size: 12px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 7px; color: var(--text2); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--navy); color: #fff; padding: 12px 24px; border-radius: 10px; font-size: 13px; font-weight: 500; display: none; z-index: 999; border: 1px solid rgba(244,132,95,0.3); max-width: 480px; text-align: center; box-shadow: 0 8px 32px rgba(0,0,0,0.2); }
+  .toast.show { display: block; animation: slideup 0.3s ease; }
+  @keyframes slideup { from{opacity:0;transform:translateX(-50%) translateY(10px)} to{opacity:1;transform:translateX(-50%) translateY(0)} }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo"><span>Stay</span>Score</div>
+  <div class="header-right">
+    <div class="briefing-badge">&#9679; Morning Briefing</div>
+    <div class="date-badge" id="datestr"></div>
+  </div>
+</div>
+
+<div class="metrics">
+  <div class="metric"><div class="metric-label">High risk rooms</div><div class="metric-value red" id="cnt-red">0</div><div class="metric-sub">Inspect before guest arrives</div></div>
+  <div class="metric"><div class="metric-label">Caution rooms</div><div class="metric-value amber" id="cnt-amber">0</div><div class="metric-sub">Quick check recommended</div></div>
+  <div class="metric"><div class="metric-label">Ready rooms</div><div class="metric-value green" id="cnt-green">0</div><div class="metric-sub">No action needed</div></div>
+  <div class="metric"><div class="metric-label">Tickets raised</div><div class="metric-value teal" id="cnt-tickets">0</div><div class="metric-sub">Inspections triggered today</div></div>
+</div>
+
+<div class="filter-bar">
+  <span class="filter-label">Filter:</span>
+  <button class="filter-btn active-all" onclick="setFilter('all',this,'active-all')">All rooms</button>
+  <button class="filter-btn" onclick="setFilter('red',this,'active-red')">&#9632; High risk</button>
+  <button class="filter-btn" onclick="setFilter('amber',this,'active-amber')">&#9632; Caution</button>
+  <button class="filter-btn" onclick="setFilter('green',this,'active-green')">&#9632; Ready</button>
+  <button class="sort-btn" onclick="toggleSort()">Sort: <span id="sort-label">Riskiest first</span></button>
+</div>
+
+<div class="body-wrap">
+  <div class="left-panel">
+    <div class="section-title"><span>Room readiness scores</span><span id="shown-count" style="font-size:11px;color:var(--text2);font-weight:400"></span></div>
+    <div class="room-grid" id="room-grid"></div>
+  </div>
+
+  <div class="right-panel">
+    <div class="formula-card">
+      <div class="formula-title">How StayScore is calculated</div>
+      <div class="formula-row"><span class="formula-name">Complaint score</span><span class="formula-pts">40 pts</span></div>
+      <div style="height:4px;border-radius:2px;background:var(--red);margin:2px 0 10px;width:80%"></div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:10px">0 complaints=40 &nbsp;1=30 &nbsp;2=20 &nbsp;3=10 &nbsp;4+=0</div>
+      <div class="formula-row"><span class="formula-name">Deep clean score</span><span class="formula-pts">35 pts</span></div>
+      <div style="height:4px;border-radius:2px;background:var(--amber);margin:2px 0 10px;width:70%"></div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:10px">0–7d=35 &nbsp;8–14d=25 &nbsp;15–21d=15 &nbsp;21d+=0</div>
+      <div class="formula-row"><span class="formula-name">Occupancy load score</span><span class="formula-pts">25 pts</span></div>
+      <div style="height:4px;border-radius:2px;background:var(--green);margin:2px 0 10px;width:50%"></div>
+      <div style="font-size:11px;color:var(--text2)">0–2 nights=25 &nbsp;3–4=18 &nbsp;5–6=10 &nbsp;7=0</div>
+    </div>
+
+    <div class="priority-card">
+      <div class="priority-title">Today's priority rooms</div>
+      <div id="priority-list"></div>
+    </div>
+
+    <div class="insight-card">
+      <div class="insight-title">&#9888; Key insight</div>
+      <div class="insight-body">All data points used by StayScore already exist in your PMS and maintenance system. No new sensors or hardware required — we combine them for the first time into one risk score.</div>
+    </div>
+  </div>
+</div>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div>Score 0–59: High risk — prioritise inspection before next guest</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--amber)"></div>Score 60–79: Caution — quick walkthrough recommended</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div>Score 80–100: Ready — cleared for next guest arrival</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const rooms = [
+  { id:'101', floor:1, type:'Standard', nights:6, lastClean:18, complaints:2, issues:'AC not cooling, Dirty bathroom' },
+  { id:'201', floor:2, type:'Deluxe',   nights:7, lastClean:25, complaints:3, issues:'Broken TV, Bad smell, Dirty linen' },
+  { id:'302', floor:3, type:'Suite',    nights:6, lastClean:20, complaints:2, issues:'Shower pressure low, Noisy AC' },
+  { id:'402', floor:4, type:'Deluxe',   nights:7, lastClean:30, complaints:4, issues:'Multiple complaints this month' },
+  { id:'202', floor:2, type:'Deluxe',   nights:5, lastClean:8,  complaints:1, issues:'WiFi slow' },
+  { id:'501', floor:5, type:'Suite',    nights:5, lastClean:12, complaints:1, issues:'AC noise reported' },
+  { id:'102', floor:1, type:'Standard', nights:4, lastClean:5,  complaints:0, issues:'' },
+  { id:'301', floor:3, type:'Suite',    nights:3, lastClean:3,  complaints:0, issues:'' },
+  { id:'401', floor:4, type:'Standard', nights:2, lastClean:10, complaints:0, issues:'' },
+  { id:'502', floor:5, type:'Standard', nights:1, lastClean:2,  complaints:0, issues:'' },
+];
+
+const tickets = new Set();
+let filterMode = 'all', sortAsc = false;
+
+function calcScore(r) {
+  let s = 0;
+  s += r.complaints === 0 ? 40 : r.complaints === 1 ? 30 : r.complaints === 2 ? 20 : r.complaints === 3 ? 10 : 0;
+  s += r.lastClean <= 7 ? 35 : r.lastClean <= 14 ? 25 : r.lastClean <= 21 ? 15 : 0;
+  s += r.nights <= 2 ? 25 : r.nights <= 4 ? 18 : r.nights <= 6 ? 10 : 0;
+  return s;
+}
+function tier(sc) { return sc >= 80 ? 'green' : sc >= 60 ? 'amber' : 'red'; }
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast show';
+  clearTimeout(t._t); t._t = setTimeout(() => t.className = 'toast', 3200);
+}
+
+function raiseTicket(id) {
+  tickets.add(id);
+  document.getElementById('cnt-tickets').textContent = tickets.size;
+  showToast('Inspection ticket raised for Room ' + id + '. Housekeeping notified.');
+  render();
+}
+
+function setFilter(mode, btn, cls) {
+  filterMode = mode;
+  document.querySelectorAll('.filter-btn').forEach(b => b.className = 'filter-btn');
+  btn.className = 'filter-btn ' + cls;
+  render();
+}
+
+function toggleSort() {
+  sortAsc = !sortAsc;
+  document.getElementById('sort-label').textContent = sortAsc ? 'Best first' : 'Riskiest first';
+  render();
+}
+
+function render() {
+  const scored = rooms.map(r => ({ ...r, score: calcScore(r), tier: tier(calcScore(r)) }));
+  const red = scored.filter(r => r.tier === 'red'), amber = scored.filter(r => r.tier === 'amber'), green = scored.filter(r => r.tier === 'green');
+  document.getElementById('cnt-red').textContent = red.length;
+  document.getElementById('cnt-amber').textContent = amber.length;
+  document.getElementById('cnt-green').textContent = green.length;
+
+  let filtered = filterMode === 'all' ? scored : scored.filter(r => r.tier === filterMode);
+  filtered = filtered.sort((a, b) => sortAsc ? b.score - a.score : a.score - b.score);
+  document.getElementById('shown-count').textContent = 'Showing ' + filtered.length + ' of ' + rooms.length + ' rooms';
+
+  document.getElementById('room-grid').innerHTML = filtered.map(r => {
+    const t = r.tier;
+    const raised = tickets.has(r.id);
+    const ticketHTML = t !== 'green'
+      ? (raised ? `<button class="ticket-btn raised" disabled>&#10003; Inspection ticket raised</button>`
+                : `<button class="ticket-btn ${t === 'amber' ? 'amber-btn' : ''}" onclick="raiseTicket('${r.id}')">&#9888; Raise inspection ticket</button>`)
+      : '';
+    const issueHTML = r.issues ? `<div class="complaint-text ${t === 'amber' ? 'amber-text' : ''}">${r.issues}</div>` : '';
+    return `<div class="room-card ${t}">
+      <div class="card-top">
+        <div><div class="room-id">Room ${r.id}</div><div class="room-type-tag">${r.type} &middot; Floor ${r.floor}</div></div>
+        <div class="score-pill ${t}">${r.score}/100</div>
+      </div>
+      <div class="card-facts">
+        <span class="fact-chip">&#127769; ${r.nights}n/wk</span>
+        <span class="fact-chip">&#10024; ${r.lastClean}d ago</span>
+        <span class="fact-chip">&#128172; ${r.complaints} issues</span>
+      </div>
+      ${issueHTML}
+      <div class="score-track"><div class="score-fill ${t}" style="width:${r.score}%"></div></div>
+      ${ticketHTML}
+    </div>`;
+  }).join('');
+
+  const redSorted = red.sort((a, b) => a.score - b.score);
+  document.getElementById('priority-list').innerHTML = redSorted.length
+    ? redSorted.map((r, i) => `<div class="priority-item"><span class="priority-room">${i+1}. Room ${r.id} (${r.type})</span><span class="priority-score">${r.score}/100</span></div>`).join('')
+    : '<div style="font-size:12px;color:#5DCAA5">No high-risk rooms today. All clear!</div>';
+}
+
+document.getElementById('datestr').textContent = new Date().toLocaleDateString('en-IN', { weekday:'long', day:'numeric', month:'short', year:'numeric' }) + ' — 7:00 AM';
+render();
+</script>
+</body>
+</html>
